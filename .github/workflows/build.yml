@@ -1,0 +1,52 @@
+
+name: Build KanusWorld APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract Android project ZIP
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip
+          mkdir extracted
+          unzip -q KanusWorld-source.zip -d extracted
+          echo "PROJECT_DIR=$(find extracted -name settings.gradle -type f | head -1 | xargs dirname)" >> $GITHUB_ENV
+
+      - name: Fetch SetupWizardLibrary
+        run: |
+          rm -rf "$PROJECT_DIR/libs/SetupWizardLibrary"
+          git clone --depth 1 https://gitea.angry.im/PeterCxy/SetupWizardLibrary.git "$PROJECT_DIR/libs/SetupWizardLibrary"
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Build APK
+        run: |
+          cd "$PROJECT_DIR"
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KanusWorld-APK
+          path: extracted/**/app/build/outputs/apk/debug/*.apk
+          
